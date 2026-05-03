@@ -1,0 +1,85 @@
+services:
+
+  # ─── Base de données PostgreSQL ───────────────────────────────────────────
+  postgres-banque:
+    image: postgres:16-alpine
+    container_name: postgres-banque
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5439:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d:ro
+    networks:
+      - banque-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ─── PgAdmin (interface d'administration PostgreSQL) ───────────────────────
+  pgadmin-banque:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin-banque
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+    ports:
+      - "5050:80"
+    networks:
+      - banque-network
+    depends_on:
+      postgres-banque:
+        condition: service_healthy
+
+  # # ─── API FastAPI Python ────────────────────────────────────────────────────
+  # api-banque:
+  #   build:
+  #     context: ./api
+  #     dockerfile: Dockerfile
+  #   container_name: api-banque
+  #   restart: unless-stopped
+  #   env_file:
+  #     - .env
+  #   environment:
+  #     DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-banque:5432/${POSTGRES_DB}
+  #     APP_USER_PASSWORD: ${APP_USER_PASSWORD}
+  #     SECRET_KEY: ${SECRET_KEY}
+  #   ports:
+  #     - "8000:8000"
+  #   networks:
+  #     - banque-network
+  #   depends_on:
+  #     postgres-banque:
+  #       condition: service_healthy
+
+  # # ─── Frontend (tableau de bord HTML) ──────────────────────────────────────
+  # frontend-banque:
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   container_name: frontend-banque
+  #   restart: unless-stopped
+  #   ports:
+  #     - "3000:80"
+  #   networks:
+  #     - banque-network
+  #   depends_on:
+  #     - api-banque
+
+volumes:
+  pgdata:
+
+networks:
+  banque-network:
+    driver: bridge
